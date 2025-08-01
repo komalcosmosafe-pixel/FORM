@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link href="https://unpkg.com/tailwindcss@^2/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap" rel="stylesheet">
+    <title>Cosmosafe Search</title>
+    <style>
+        body {
+            background: url('./images/bg.jpeg') ;
+            background-size: cover;
+            background-repeat: no-repeat;
+            background-position: center;
+            width: 100%;
+            height: 100%;
+            font-family: "Playfair Display", serif;
+        }
+        .search-input {
+            transition: border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+        .search-input:focus {
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.2);
+        }
+        .search-button {
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .search-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(79, 70, 229, 0.4);
+        }
+        .product-card {
+            transition: transform 0.2s ease;
+            animation: fadeInUp 0.5s ease-in-out;
+        }
+        .product-card:hover {
+            transform: translateY(-5px);
+        }
+        .results ul li:hover {
+            background-color: #f3f4f6; /* Tailwind gray-100 */
+            cursor: pointer;
+        }
+        .line-clamp-2 {
+            display: -webkit-box;
+            overflow: hidden;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+        }
+        .toggle-desc{
+            font-weight: bold;
+        }
+        #closeModal {
+            top: -7px;
+        }
+        @keyframes fadeInUp {
+            0% {
+                opacity: 0;
+                -webkit-transform: translate3d(0, 40px, 0);
+                transform: translate3d(0, 40px, 0);
+            }
+            100% {
+                opacity: 1;
+                -webkit-transform: none;
+                transform: none;
+            }
+        }
+        @media screen and (max-width:640px){
+            .product-details{
+                overflow-y: scroll;
+                max-height: 90vh;
+            }
+            #modalDescription{
+                overflow-y: scroll;
+            }
+            body{
+                height: 100%;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-cover bg-center bg-no-repeat">
+    <div class="relative isolate px-5 py-10">
+        <div class="text-center">
+            <h1 class="text-4xl font-bold tracking-tight text-indigo-900 capitalize">Search smarter, live healthier with Cosmosafe.</h1>
+            <!-- <p class="mt-2 text-lg text-black font-medium">Find the best healthcare products for your needs.</p> -->
+        </div>
+        <div class="mt-8 max-w-2xl mx-auto">
+            <div class="relative">
+                <div class="flex items-center space-x-4 flex-wrap gap-y-5 md:flex-nowrap justify-center">
+                    <input type="search" id="search-bar" class="w-full outline-none rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm py-3 px-4 search-input" placeholder="UV OFF Sunscreen...">
+                    <button id="search-button" class="rounded-md bg-indigo-900 px-5 py-3 text-base font-semibold text-white shadow-sm hover:bg-indigo-700 search-button">Search</button>
+                    <a href="">
+                        <button id="download-button" class="rounded-md bg-indigo-900 px-5 py-3 text-base font-semibold text-white shadow-sm hover:bg-indigo-700 download-button">Brochure</button>
+                    </a>
+                </div>
+                <!-- Autocomplete Results Dropdown -->
+                <div class="results hidden">
+                    <ul id="autocomplete-results" class="bg-white shadow-lg rounded-md mt-2 absolute w-full z-10 p-3 max-h-60 overflow-y-auto">
+                        <!-- Autocomplete suggestions will appear here -->
+                    </ul>
+                </div>
+            </div>
+        </div>
+        <div class="mx-auto mt-6 max-w-7xl">
+            <div id="search-results" class="mt-6 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
+                <!-- Search results will appear here -->
+            </div>
+        </div>
+        <div id="productModal" class="fixed inset-0 bg-black bg-opacity-50 flex overflow-y-scroll items-center justify-center z-50 hidden">
+            <div class="product-details bg-white max-w-lg w-full p-6 rounded-lg shadow-lg relative mx-5">
+                <button id="closeModal" class="absolute right-1 text-gray-500 hover:text-red-600 text-4xl">&times;</button>
+                <div class="flex items-center justify-center mb-4">
+                    <img id="modalImage" src="" class="w-48 h-48 object-cover rounded mb-4" />
+                </div>
+                <h2 id="modalTitle" class="text-lg md:text-2xl font-bold mb-2 text-indigo-900 text-center capitalize"></h2>
+                <hr class="border-gray-300 mb-4 mx-auto w-2/4">
+                <p id="modalmetaTitle" class="text-sm leading-2 text-gray-700 mb-4 text-justify"></p>
+                <p id="modalDescription" class="text-sm text-gray-700 mb-4 text-justify"></p>
+                <p id="modalPrice" class="text-indigo-600 font-semibold text-lg mb-2"></p>
+                <!-- <button id="modalWhatsapp" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg w-full">
+                Contact on WhatsApp
+                </button> -->
+                <div class="flex items-center justify-between gap-4 mt-3">
+                    <p class="text-sm text-gray-500">Contact Us for More Details</p>
+                    <div class="flex gap-2">
+                        <button id="modalWhatsapp" onclick="window.open('${whatsappURL}', '_blank')" class="">
+                            <svg xmlns="http://www.w3.org/2000/svg" x="0px" y="0px" width="50" height="50" viewBox="0 0 48 48">
+                                <path fill="#fff" d="M4.868,43.303l2.694-9.835C5.9,30.59,5.026,27.324,5.027,23.979C5.032,13.514,13.548,5,24.014,5c5.079,0.002,9.845,1.979,13.43,5.566c3.584,3.588,5.558,8.356,5.556,13.428c-0.004,10.465-8.522,18.98-18.986,18.98c-0.001,0,0,0,0,0h-0.008c-3.177-0.001-6.3-0.798-9.073-2.311L4.868,43.303z"></path>
+                                <path fill="#fff" d="M4.868,43.803c-0.132,0-0.26-0.052-0.355-0.148c-0.125-0.127-0.174-0.312-0.127-0.483l2.639-9.636c-1.636-2.906-2.499-6.206-2.497-9.556C4.532,13.238,13.273,4.5,24.014,4.5c5.21,0.002,10.105,2.031,13.784,5.713c3.679,3.683,5.704,8.577,5.702,13.781c-0.004,10.741-8.746,19.48-19.486,19.48c-3.189-0.001-6.344-0.788-9.144-2.277l-9.875,2.589C4.953,43.798,4.911,43.803,4.868,43.803z"></path>
+                                <path fill="#cfd8dc" d="M24.014,5c5.079,0.002,9.845,1.979,13.43,5.566c3.584,3.588,5.558,8.356,5.556,13.428c-0.004,10.465-8.522,18.98-18.986,18.98h-0.008c-3.177-0.001-6.3-0.798-9.073-2.311L4.868,43.303l2.694-9.835C5.9,30.59,5.026,27.324,5.027,23.979C5.032,13.514,13.548,5,24.014,5 M24.014,42.974C24.014,42.974,24.014,42.974,24.014,42.974C24.014,42.974,24.014,42.974,24.014,42.974 M24.014,42.974C24.014,42.974,24.014,42.974,24.014,42.974C24.014,42.974,24.014,42.974,24.014,42.974 M24.014,4C24.014,4,24.014,4,24.014,4C12.998,4,4.032,12.962,4.027,23.979c-0.001,3.367,0.849,6.685,2.461,9.622l-2.585,9.439c-0.094,0.345,0.002,0.713,0.254,0.967c0.19,0.192,0.447,0.297,0.711,0.297c0.085,0,0.17-0.011,0.254-0.033l9.687-2.54c2.828,1.468,5.998,2.243,9.197,2.244c11.024,0,19.99-8.963,19.995-19.98c0.002-5.339-2.075-10.359-5.848-14.135C34.378,6.083,29.357,4.002,24.014,4L24.014,4z"></path>
+                                <path fill="#40c351" d="M35.176,12.832c-2.98-2.982-6.941-4.625-11.157-4.626c-8.704,0-15.783,7.076-15.787,15.774c-0.001,2.981,0.833,5.883,2.413,8.396l0.376,0.597l-1.595,5.821l5.973-1.566l0.577,0.342c2.422,1.438,5.2,2.198,8.032,2.199h0.006c8.698,0,15.777-7.077,15.78-15.776C39.795,19.778,38.156,15.814,35.176,12.832z"></path>
+                                <path fill="#fff" fill-rule="evenodd" d="M19.268,16.045c-0.355-0.79-0.729-0.806-1.068-0.82c-0.277-0.012-0.593-0.011-0.909-0.011c-0.316,0-0.83,0.119-1.265,0.594c-0.435,0.475-1.661,1.622-1.661,3.956c0,2.334,1.7,4.59,1.937,4.906c0.237,0.316,3.282,5.259,8.104,7.161c4.007,1.58,4.823,1.266,5.693,1.187c0.87-0.079,2.807-1.147,3.202-2.255c0.395-1.108,0.395-2.057,0.277-2.255c-0.119-0.198-0.435-0.316-0.909-0.554s-2.807-1.385-3.242-1.543c-0.435-0.158-0.751-0.237-1.068,0.238c-0.316,0.474-1.225,1.543-1.502,1.859c-0.277,0.317-0.554,0.357-1.028,0.119c-0.474-0.238-2.002-0.738-3.815-2.354c-1.41-1.257-2.362-2.81-2.639-3.285c-0.277-0.474-0.03-0.731,0.208-0.968c0.213-0.213,0.474-0.554,0.712-0.831c0.237-0.277,0.316-0.475,0.474-0.791c0.158-0.317,0.079-0.594-0.04-0.831C20.612,19.329,19.69,16.983,19.268,16.045z" clip-rule="evenodd"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const lipCareProducts = [
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2024/01/LIP-BALM-1000x1000.jpg",
+                name: "SelfySkin Lip Balm",
+                metatitle: "Barrier repair| pH-balanced| Color Science Technology| Moisture retention| Cheilitis| UV protection| Pigmentation correction",   
+                description: 'This advanced lip balm is designed to restore and protect the delicate lip barrier.   Clinically developed to: Protects against environmental aggressors and UV rays Soothe dry, irritated, and sensitive lips Lighten the appearance of dark or pigmented lips. Support barrier repair and moisture retention Deliver a pH-balanced, lip-friendly tint through Color Science Technology-free from chemical sunscreens. Ideal for: Cheilitis, dark lips, sun protection, and daily lip barrier care ',
+                // description: "Clinically crafted lip balm for dark, dry, or sensitive lips. Protects, soothes, and lightens—free from harsh chemical irritants. Lip care backed by science.",
+                link: "https://cosmosafehealthcare.com/product/SelfySkin-lip-balm/",
+                category: "Lip Care"
+            },
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2024/01/LIP-OIL-1000x1000.jpg",
+                name: "SelfySkin Lip Oil",
+                metatitle: "Caprylic Capric Triglyceride (Moisturizing Agent) | Isopropyl Myristate (Emollient) | Squalane (Skin Conditioning) | Avena Satina And Kernel Oil (Skin Protection)  | Lanolin (Moisturizing Agent) | Olea Europaea (Olive) Fruit Oil (And) Ricinus Communis (Castor) Seed Oil (And) Ceramide Ng (Restoring Agent) | Mentha Piperita Oil (Soothing) | Ascorbyl Tetraisopalmitate (Skin-Brightening)",
+                description:"SelfySkin Lip Oil is a luxurious treatment designed to lighten dark lips, promoting a more even and natural lip tone. It offers antioxidant protection, combating oxidative stress and lipid peroxidation to keep your lips healthy and protected. The formula provides intense moisturization, deeply nourishing your lips for a soft, hydrated feel. It also supports skin cell regeneration, aiding in the renewal of lip skin cells, and boosts collagen and elastin production, promoting firmer, healthier lips.",
+                //description: "Lightweight, non-greasy lip oil that hydrates, lightens dark lips, boosts collagen, and protects with antioxidants for soft, smooth, even-toned lips",
+                link: "https://cosmosafehealthcare.com/product/SelfySkin-lip-oil/",
+                category: "Lip Care"
+            },
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2024/01/Isolips-Serum-Image-1-1000x1000.jpg",
+                name: "SelfySkin Isolips Serum ",
+                metatitle: "Isotretinoin-compatible| Barrier restoration| Pigmentation correction| Intensive hydration| Environmental stress protection| Sun exposure defense| Chapped lip repair",
+                description:"SelfySkin Isolips Serum	Specially designed formula for sensitive and pigmented lips, this advanced lip serum delivers intensive care to hydrate, repair, and protect. Ideal for those undergoing isotretinoin treatments or struggling with dark, chapped, and irritated lips. Designed to lighten pigmentation, deeply moisturize, and restore the natural lip barrier, it offers gentle daily protection against dryness, environmental stress, and sun exposure.",
+                //description: "Best lip serum for pigmented, sensitive lips. Locks in moisture, brightens, and provides SPF protection—ideal during isotretinoin treatment.",
+                link: "https://cosmosafehealthcare.com/product/SelfySkin-isolips-serum/",
+                category: "Lip Care"
+            }
+        ];
+
+        const NutritionalSupplementProducts = [
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2025/04/JUMSEE-1000x1000.jpg",
+                name: "JumCee – Pure Vitamin C Shots",
+                metatitle: "Effervescent delivery system| Bioavailable antioxidants| Vitamin C complex| Zinc-enhanced immunity|Magnesium for energy metabolism| Oxidative stress protection| Skin radiance support",
+                description:"JumCee – Pure Vitamin C Shots your convenient, on-the-go solution for daily glow, immunity, and energy.Effervescent formula ensures superior nutrient absorption and is gentle on digestion.Formulated with a blend of Vitamin C, Zinc, Magnesium, and Lycopene for fast absorption and daily wellness support.Designed to strengthen immune defenses and help fight off seasonal infections without causing stomach discomfort.Powered by potent antioxidants to combat oxidative stress and support youthful, radiant skin from within.Delivers a natural energy boost and reduces fatigue with Magnesium and Zinc to support muscle function and vitality.",
+                //description: "Boost your immunity, energy, and skin glow with JUMCEE Fizzy Vitamin C Shot. Packed with Zinc, Magnesium, and Lycopene for fast absorption, antioxidant protection, and daily wellness support.",
+                link: "https://cosmosafehealthcare.com/product/jumcee-pure-vitamin-c-shots/",
+                category: "Nutritional Supplement"
+            },
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2024/03/neusci-1-1000x1000.jpg",
+                name: "NEUSCI Nutraceutical Tablets",
+                metatitle: "Non-habit forming formula| Calming botanicals complex| Sleep quality enhancement| Stress reduction agents| Clean-label formulation| Gluten- and lactose-free| Nervous system support",
+                description:"NEUSCI Melatonin Tablets non-habit forming and crafted for everyday use to support restful sleep, radiant skin, and holistic wellness from within. Free from sugar, gluten, lactose, gelatin, and artificial additives—gentle on the body and suitable for clean-label lifestyles. Designed to improve sleep quality, reduce stress levels, and support healthy digestion without the risk of dependency. Infused with calming botanicals to naturally soothe the nervous system and promote mental clarity and emotional wellness.",
+                //description: "Sleep better and stress less with NEUSCI Melatonin 6mg Tablets. Non-habit forming, allergen-free formula that promotes restful sleep, emotional balance, and overall wellness.",
+                link: "https://cosmosafehealthcare.com/product/neusci-nutraceutical-tablets/",
+                category: "Nutritional Supplement"
+            },
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2025/02/veg-1000x1000.jpg",
+                name: "Gro Hint Veg",
+                metatitle: "Plant-based vitamins & minerals| Vegan-friendly formulation| Clinically designed immune support| Energy-boosting nutrients| Bone health support| Enhanced absorption technology| Digestive-friendly probiotics",
+                description:"Gro-Hint Veg Formulated with a carefully balanced blend of plant-based vitamins, minerals, antioxidants, amino acids, and probiotics to support daily wellness. Clinically designed to boost energy levels and strengthen immune defenses with natural, vegan-friendly nutrients. Supports bone health and iron levels, addressing common nutritional gaps in plant-based diets. Free from animal-derived ingredients and crafted for maximum absorption and gentle digestive support. Ideal for those seeking a clean, plant-powered solution for comprehensive nutritional balance and vitality.",
+                //description: "Boost your energy, immunity, and digestive health with GRO HINT VEG. A clean, vegan-friendly supplement designed for optimal absorption and overall wellness support.",
+                link: "https://cosmosafehealthcare.com/product/gro-hint-veg/",
+                category: "Nutritional Supplement"
+            },
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2024/05/Grohint-SHE-Image-1-1000x1000.jpg",
+                name: "Gro Hint SHE",
+                metatitle: "Hair follicle nourishment| Collagen and keratin synthesis| Clinically designed hair fall reduction| Scalp health support| Enhanced nutrient absorption| Gut health optimization| Bone and muscle support",
+                description:"Gro-Hint SHE Formulated to strengthen hair roots and promote healthy follicular growth. Supports collagen and keratin production to strengthen hair strands and improve overall hair health. Clinically designed to nourish hair follicles and scalp, reducing hair fall and encouraging thicker, fuller hair. Enhances women vitality by optimizing energy levels for holistic wellness. Boosts nutrient absorption and gut health to maximize treatment effectiveness. Helps maintain strong bones and muscles, addressing nutritional gaps linked to hair loss.",
+                //description: "Strengthen hair roots and reduce hairfall with Cosmosafe Grohint SHE. Supports healthy hair growth, scalp health, energy, and Women’s overall wellness.",
+                link: "https://cosmosafehealthcare.com/product/grohint-she/",
+                category: "Nutritional Supplement"
+            },
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2024/05/Grohint-HE-Images-1-1000x1000.jpg",
+                name: "Gro Hint HE",
+                metatitle: "Hair follicle stimulation| Collagen and keratin synthesis| Clinically proven hair fall reduction| Scalp nourishment| Testosterone optimization| Enhanced nutrient bioavailability| Musculoskeletal support",
+                description:"Gro-Hint HE Formulated to strengthen hair roots and promote healthy follicular growth. Supports collagen and keratin production to strengthen hair strands and improve overall hair health.Clinically designed to nourish hair follicles and scalp, reducing hair fall and encouraging thicker, fuller hair. Enhances male vitality by optimizing testosterone and energy levels for holistic wellness. Boosts nutrient absorption and gut health to maximize treatment effectiveness. Helps maintain strong bones and muscles, addressing nutritional gaps linked to hair loss",
+                //description: "Strengthen hair roots and reduce hairfall with Cosmosafe Grohint HE. Supports healthy hair growth, scalp health, energy, and men’s overall wellness.",
+                link: "https://cosmosafehealthcare.com/product/grohint-he/",
+                category: "Nutritional Supplement"
+            },
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2024/01/always-20-2-1000x1000.jpg",
+                name: "Always 20 Tablet",
+                metatitle: "Skin elasticity enhancement| Hair and nail strengthening| Gut microbiome support| Immune system modulation| Odourless, burp-free formulation| Clinically validated hydration boost| Gluten-free allergy-friendly formula",
+                description:"Formulated to support glowing skin, stronger hair, and balanced gut health for complete inside-out nourishment. Designed for burp-free, odorless consumption—perfect for hassle-free daily use. Clinically developed to improve skin elasticity and hydration, revealing a radiant, youthful glow. Strengthens hair and nails while enhancing overall vitality and wellness. Supports digestive balance and immune health with gentle, daily gut support. Gluten-free and allergy-friendly, making it suitable for sensitive individuals seeking clean beauty nutrition.",
+                //description: "Glow from within with ALWAYS 20. Supports radiant skin, strong hair, gut health, and daily energy—all in a clean, burp-free formula.",
+                link: "https://cosmosafehealthcare.com/product/always-20-tablet/",
+                category: "Nutritional Supplement"
+            },
+            {
+                url: "https://search-product-psi.vercel.app/images/ISTHMUS.jpeg",
+                name: "ISTHMUS",
+                metatitle: "Minoxidil IP",
+                description:"ISTHMUS 2.5 mg is an oral Minoxidil formulation indicated for androgenetic alopecia and diffuse hair thinning unresponsive to topical therapy. Minoxidil, a potassium channel opener, induces arteriolar vasodilation, enhancing perifollicular microcirculation and oxygen delivery. This mechanism reactivates telogen follicles, increases hair shaft diameter, and prolongs the anagen phase. Oral administration ensures consistent systemic bioavailability and improved therapeutic adherence.",
+                //description: "ISTHMUS 2.5 mg Minoxidil Tablets are a powerful oral hair regrowth treatment designed to support thicker, fuller hair in both men and women facing hair thinning or pattern hair loss.Unlike topical hair serums, these prescription-only tablets work from within by improving blood flow to hair roots, helping reactivate hair follicles and boost natural hair growth. Ideal for those who haven’t seen results with topical Minoxidil or struggle with its daily application, ISTHMUS offers a convenient solution with proven results. This oral hair growth supplement is best used under medical supervision for long-term hair health and visible results.",
+                link: "",
+                category: "Nutritional Supplement"
+            },
+            {
+                url: "https://search-product-psi.vercel.app/images/Beauluxe.jpeg",
+                name: "Beauluxe Shots",
+                metatitle: "Camellia Sinensis | Garcinia Cambogia | Curcuma Longa curcumin extrac | Citrus limon  | Cinnamon |Piper nigrumc | Zingiber officinale ",
+                description:"Beauluxe Shots is a scientifically formulated effervescent nutraceutical designed to support skin health, weight regulation, gut function, hair vitality, and metabolic balance.  Powered by clinically backed actives like EGCG (Green Tea), HCA (Garcinia Cambogia), Curcumin, Tulsi, Cinnamon, Lemon (Vitamin C), and bioavailability enhancers like Piperine, it works by inhibiting advanced glycation end products (AGEs), enhancing fat metabolism, improving insulin sensitivity, supporting digestive health, and reducing systemic inflammation.This caffeine-free, sugar-free formulation promotes collagen integrity, detoxification, and sustained energy without crashes, making it an ideal adjunct for individuals with acanthosis nigricans, early metabolic imbalance, skin dullness, or gut-related nutrient deficiencies. ",
+                //description: "BEAULUXE SHOTS is a scientifically formulated effervescent nutraceutical designed to support skin health, weight regulation, gut function, hair vitality, and metabolic balance. Powered by clinically backed actives like EGCG (Green Tea), HCA (Garcinia Cambogia), Curcumin, Tulsi, Cinnamon, Lemon (Vitamin C), and bioavailability enhancers like Piperine, it works by inhibiting advanced glycation end products (AGEs), enhancing fat metabolism, improving insulin sensitivity, supporting digestive health, and reducing systemic inflammation. This caffeine-free, sugar-free formulation promotes collagen integrity, detoxification, and sustained energy without crashes, making it an ideal adjunct for individuals with acanthosis nigricans, early metabolic imbalance, skin dullness, or gut-related nutrient deficiencies.",
+                link: "",
+                category: "Nutritional Supplement"
+            },
+            {
+                url: "https://search-product-psi.vercel.app/images/Groshots.jpeg",
+                name: "SelfySkin Groshots",
+                metatitle: "Ethylhexylglycerin | Glycerin | Hydrogenated Castor Oil | Glycyrrhiza Glabra | Centella Asiatica Extract | Camellia Sinensis Leaf Extract",
+                description:"SelfySkin Groshots is a high-efficacy Korean scalp serum formulated to stimulate hair growth, reduce hair fall, and restore scalp health.  Each 5ml ampoule delivers micro-dosed actives topically (not for injection), ideal for use with microneedling, mesoporation, or derma rollers.  It features Diaminopyrimidine Oxide to enhance microcirculation and activate follicles, Procapil (Biotinoyl Tripeptide-1, Apigenin, Oleanolic Acid) to strengthen root anchoring and delay follicle aging, and Melatonin to regulate the hair cycle and protect from oxidative stress. Piroctone Olamine and Ichthammol target dandruff and scalp inflammation, while D-Panthenol, Allantoin, and Celery Seed Extract hydrate and soothe. A botanical complex including Centella, Green Tea, Licorice, and Chamomile reduces inflammation and supports scalp balance.  With Glycerin, Propanediol, and PEG-40 Hydrogenated Castor Oil enhancing hydration and absorption, Groshots is clinically suited for thinning, damaged, or sensitive scalps.",
+                //description: "SelfySkin Groshots is a powerful scalp serum made with Korean technology to help reduce hair fall, boost hair growth, and improve scalp health. Each 5ml bottle delivers concentrated ingredients directly to the scalp—no injection needed. It contains Diaminopyrimidine Oxide to increase blood flow and wake up hair roots, and Procapil (a mix of Biotin, Apigenin, and Oleanolic Acid) to strengthen hair, prevent thinning, and reduce hair loss. Melatonin helps keep hair in its natural growth cycle while protecting from damage. Ingredients like Piroctone Olamine and Ichthammol fight dandruff and calm itching. Soothing agents like Panthenol, Allantoin, and Celery Seed Extract moisturize and balance oil. Herbal extracts such as Centella, Green Tea, Chamomile, and Licorice support a healthier scalp. With added Glycerin and Propanediol for hydration and better absorption, Groshots is ideal for anyone struggling with hair thinning, breakage, or scalp issues.",
+                link: "",
+                category: "Nutritional Supplement"
+            },
+            {
+                url: "https://search-product-psi.vercel.app/images/Gluta.jpeg",
+                name: "SelfySkin Gluta 20k",
+                metatitle: "Glutathione | Tranexamic Acid | Glycolic Acid | Salicylic Acid | Phospholipids | Centella Asiatica Extract | Ascorbyl Palmitate",
+                description:"SelfySkin Gluta 20k Face Serum is a topical dermatological formulation based on advanced Korean skincare technology, developed for the management of hyperpigmentation, oxidative stress, and uneven skin tone. Its core active, Glutathione, functions as a melanin synthesis inhibitor and master antioxidant, promoting skin lightening and cellular detoxification. The inclusion of Tranexamic Acid targets melanogenesis pathways to reduce melasma and PIH. Alpha- and beta-hydroxy acids (Glycolic and Salicylic Acid) facilitate controlled epidermal exfoliation, aiding in acne reduction and skin texture improvement. Phospholipid-based delivery ensures enhanced dermal penetration and sustained bioavailability of active agents. Anti-inflammatory botanicals including Centella Asiatica, Licorice, and Scutellaria Baicalensis modulate inflammation and support skin barrier repair, while Vitamins C and E act synergistically to stimulate collagen synthesis and protect against environmental oxidative insults.",
+                //description: "Gluta 20k Face Serum by SelfySkin is a premium Korean technology-based skincare solution formulated to brighten, nourish, and rejuvenate your skin. Enriched with Glutathione, Salicylic Acid, Glycolic Acid, and natural plant extracts, this face serum targets dullness, dark spots, and signs of aging. Its lightweight and fast-absorbing formula deeply penetrates the skin, delivering visible glow and hydration without leaving any residue.Backed by Korean skincare innovation and enriched with soothing botanical ingredients like Centella Asiatica, Chamomile, and Licorice Extract",
+                link: "",
+                category: "Nutritional Supplement"
+            },
+            {
+                url: "https://search-product-psi.vercel.app/images/Glutabiome.jpeg",
+                name: "Glutabiome",
+                metatitle: "Glutathione| Astaxanthin (2.5%)|Hyaluronic Acid| Probiotics| Beetroot Extract| Citric Acid & Sodium Bicarbonate| Sucralose",
+                description: "Glutabiome combines antioxidant-rich Glutathione and Astaxanthin with moisture-retaining Hyaluronic Acid and 1 billion CFU of probiotics to support detoxification, enhance skin radiance, and maintain gut microbiota balance. The formula is designed for rapid absorption and effective results with a natural, sugar-free delivery.",
+                link: "",
+                category: "Nutritional Supplement"
+            }
+        ];
+
+        const HaircareProducts = [
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2025/04/HOLA-OC-1000x1000.jpg",
+                name: "HOLA OC Oil Control Derma Shampoo",
+                metatitle: "Sebum regulation| Scalp microbiome balance| Dandruff prevention| Non-stripping cleanser| Clinically designed| Sensitive scalp compatible",
+                description:"Specially formulated Sebum-Regulating Shampoo to balance oily scalps, this gentle yet effective shampoo deeply cleanses while reducing excess sebum, calming irritation, and preventing dandruff—without stripping natural moisture. Clinically designed to provide long-lasting relief from scalp discomfort, it removes buildup and impurities, leaving the scalp feeling clean, fresh, and comfortable. The lightweight, non-greasy formula ensures hair feels soft, airy, and manageable after every wash. Suitable for sensitive scalps, it supports a healthier scalp environment with consistent use.",
+                //description: "Say goodbye to greasy roots and flakes. HOLA-SOS-OC deeply cleanses, controls sebum, and soothes the scalp for lasting freshness.",
+                link: "https://cosmosafehealthcare.com/product/hola-oc-oil-control-derma-shampoo/",
+                category: "Hair Care"
+            },
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2024/11/HAIR-OIL-1000x1000.jpg",
+                name: "Fulon Hair Oil",
+                metatitle: "Emul Technology| Scalp nourishment| Hair fall reduction| Root strengthening| Oxidative stress defense| Clinically formulated |UV/environmental protection ",
+                description:"Powered by advanced Emul technology, this deep-penetrating hair oil is designed to strengthen hair roots, reduce hair fall, and nourish the scalp from within. Clinically formulated to deliver essential nutrients directly to the scalp, it revitalizes hair health while supporting stronger, more resilient growth. This lightweight formula helps combat oxidative stress caused by UV exposure, free radicals, and daily environmental damage—leaving your hair looking fuller, healthier, and naturally vibrant.",
+                //description: "Revitalize Hair with deep nourishing Fulon Hair oil for Strong roots, Hair fall control, and Scalp Hydration. Helps protect against UV and oxidative stress.",
+                link: "https://cosmosafehealthcare.com/product/fulon-hair-oil/",
+                category: "Hair Care"
+            },
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2024/03/HOLA-HFC-Shampoo-Image-1-1000x1000.jpg",
+                name: "HOLA HFC Shampoo",
+                metatitle: "Hair follicle strengthening| Apple amino acid surfactant| Sulfate-free cleansing| Hard water neutralization| Silicone- and paraben-free formulation| pH-balanced scalp care| Anti-breakage hair revitalization",
+                description:"Experience the power of nature with HOLA HFC Shampoo, a premium hair falls control shampoo specially formulated to strengthen, thicken, and protect your hair. As an effective hair growth shampoo, it promotes healthier, fuller-looking hair with every wash. This sulfate-free, silicone-free, and paraben-free formula is infused with Apple Amino Acid, Aloe Vera, and a pH-balanced base to gently cleanse while combating the effects of hard water. Say goodbye to static, dullness, and breakage—your hair deserves the best",
+                //description: "Strengthen hair from root to tip with HOLA HFC. Sulphate-free, anti-static, colour-safe shampoo that defends against hard water and hair thinning.",
+                link: "https://cosmosafehealthcare.com/product/hola-hfc-shampoo/",
+                category: "Hair Care"
+            },
+            {
+                url: "http://cosmosafehealthcare.com/wp-content/uploads/2025/04/FULON-HAIR-SERUM-1000x1000.jpg",
+                name: "Fulon Hair Solution ",
+                metatitle: "Hair follicle stimulation| Root-targeted delivery| Non-comedogenic formulation| Anti-inflammatory action| Scalp barrier support| Thickening effect| Hair density enhancement",
+                description:"Clinically developed to reboot hair growth from the roots, this lightweight hair solution is designed for those struggling with hair fall and thinning. Backed by an advanced delivery system, it ensures targeted action without greasiness or residue. The non-drying, non-irritating formula soothes sensitive scalps, reduces itchiness and redness, and helps create an optimal environment for new hair to grow. With regular use, hair feels stronger, thicker, and visibly healthier. Ideal for daily use—even on sensitive or reactive scalps.",
+                //description: "Soothes itchy, irritated scalp while promoting hair growth. Ideal for sensitive scalps. Perfume-free, non-drying, and paraben-free formula.",
+                link: "https://cosmosafehealthcare.com/product/fulonhair-solution/",
+                category: "Hair Care"
+            },
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2024/03/fulon-pro-serum-1000x1000.jpg",
+                name: "Fulon Pro Hair Serum ",
+                metatitle: "Frizz control technology| Heat protection barrier| Breakage reduction| Cuticle sealing| Humidity resistance| Color-treated hair safe| Alopecia support formulation",
+                description:"Clinically developed to instantly control frizz and reduce hair breakage from the very first use.Formulated to protect against daily heat and humidity, this lightweight serum enhances shine without weighing hair down.Improve manageability and reduce tangles, Fulon Pro Hair Serum is ideal for dry, color-treated, and heat-damaged hair. It helps maintain healthy-looking strands, even in cases of minoxidil-induced hair fall, telogen effluvium, and alopecia-related damage.",
+                //description: "Lightweight serum that controls frizz, reduces breakage, and adds shine. Perfect for heat-damaged, colour-treated, and fragile hair types.",
+                link: "https://cosmosafehealthcare.com/product/fulonhair-solution/",
+                category: "Hair Care"
+            },
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2024/03/cysbond-1000x1000.jpg",
+                name: "CYSBOND – 4.5 INTENSIVE HAIR CONDITIONER.",
+                metatitle: "Protein restoration| Split-end repair| Deep conditioning complex| Frizz reduction technology| Cuticle smoothing| Damage shield formulation| Chemically treated hair safe",
+                description:"Designed to restore hair strength, smoothness, and resilience in chemically treated or stressed hair.Proven too deeply condition and improve texture, while reducing frizz, brittleness, and split ends without weighing hair down. Gentle on dry, damaged, or over processed strands. Protects against five signs of hair damage – dryness, frizz, breakage, rough texture, and split ends.", 
+                //description: "Soothing scalp treatment that reduces dryness and irritation. Promotes a healthy scalp environment for optimal hair growth.",
+                link: "https://cosmosafehealthcare.com/product/cysbond-45/",
+                category: "Hair Care"
+            },
+           {
+                url: "https://search-product-psi.vercel.app/images/MYN-IQ5.jpeg",
+                name: "MYN-IQ5.",
+                metatitle: "Minoxidil IP 2% w/v | Phospholipids | Anagain | Redensyl | Procapil | Transcutol P | Sepicalm",
+                description:"MYN-IQ5 Minoxidil Topical Solution is a scientifically formulated hair growth treatment enriched with a powerful blend of ingredients including Minoxidil 5% w/v, Anagain, Redensyl, and Procapil. Designed for individuals experiencing hair thinning or patterned hair loss, it promotes follicular stimulation, increases hair density, and supports long-term scalp health.This dermatologically safe formula is free from Propylene Glycol and IPA, reducing the risk of scalp irritation and allergic reactions. It features an innovative base powered by phospholipids, Sepicalm, and Transcutol P, ensuring deeper penetration and maximum efficacy without the greasy feel.", 
+                //description: "MYN-IQ5 Minoxidil Topical Solution is a scientifically formulated hair growth treatment enriched with a powerful blend of ingredients including Minoxidil 5% w/v, Anagain, Redensyl, and Procapil. Designed for individuals experiencing hair thinning or patterned hair loss, it promotes follicular stimulation, increases hair density, and supports long-term scalp health.his dermatologically safe formula is free from Propylene Glycol and IPA, reducing the risk of scalp irritation and allergic reactions. It features an innovative base powered by phospholipids, Sepicalm, and Transcutol P, ensuring deeper penetration and maximum efficacy without the greasy feel.",
+                link: "",
+                category: "Hair Care"
+            },
+             {
+                url: "https://search-product-psi.vercel.app/images/Myniq-f.jpeg",
+                name: "MYNIQ-F.",
+                metatitle: "Minoxidil IP (5% w/v) | Finasteride IP (0.1% w/v) | Lipid-Based Solution | Microbiome Booster",
+                description:"MYNIQ-F 5% contains Minoxidil IP 5% w/v, a vasodilator that increases blood flow to the scalp, prolonging the anagen phase of hair growth. Finasteride IP 0.1% w/v inhibits Type II 5-alpha reductase, reducing DHT levels that contribute to androgenetic alopecia.  Delivered via a lipid-based carrier system, it ensures improved penetration and stability, maintaining follicular health and microbial balance.", 
+                //description: "MYNIQ-F 5% is a dermatologist-recommended hair regrowth solution enriched with Minoxidil (5%) and Finasteride (0.1%), formulated in a lipid-based serum for enhanced absorption. This cutting-edge formula is free from propylene glycol, preventing scalp irritation and crystallization often seen in conventional solutions. Engineered with Microbiome Technology, it enhances oxygen, nutrient delivery, and scalp health to naturally stimulate hair follicles and encourage fuller, healthier hair",
+                link: "",
+                category: "Hair Care"
+            },
+             {
+                url: "https://search-product-psi.vercel.app/images/MYN-IQ2.jpeg",
+                name: "MYN-IQ2.",
+                metatitle: "Minoxidil IP 2% w/v | Phospholipids | Anagain | Redensyl | Procapil | Transcutol | Sepicalm",
+                description:"MYN-IQ2 Minoxidil Topical Solution USP 2% is a clinically proven hair growth treatment designed to combat thinning hair and early-stage hair loss. Formulated by Cosmosafe Healthcare, this innovative solution is free from Propylene Glycol and IPA, minimizing scalp irritation while maximizing absorption and comfort.Powered by advanced hair growth actives like Redensyl, Anagain, Procapil, Phospholipids, Sepicalm, and Transcutol P, MYN-IQ2 enhances follicular health, stimulates hair regrowth, and improves scalp nourishment..", 
+                //description: "",
+                link: "",
+                category: "Hair Care"
+            },
+            {
+                url: "./images/epibiome-bathing-oil.jpeg",
+                name: "epibiome bathing oil",
+                metatitle: "Epibiome Bathing Oil with Ceramides & Oleum Balnei.",
+                description: "Epibiome Bathing Oil is a gentle, lipid-replenishing therapy enriched with ceramides, Oleum Balnei, and sunflower seed oil to hydrate, soothe, and protect the skin barrier. Safe for neonates, it offers daily nourishment for sensitive or dry skin, leaving it soft, healthy, and resilient.",
+                // description: "",
+                link: "",
+                category: ""
+            },
+            {
+                url: "./images/TrueBarrier-Mosturizer-cream.jpeg",
+                name: "TrueBarrier Mosturizer cream",
+                metatitle: "TrueBarrier™ Moisturizer | 3:1:1 Lipid Barrier Cream for Sensitive Skin",
+                description: "TrueBarrier™ Moisturizer Cream restores the skin barrier with a clinically proven 3:1:1 lipid ratio of Ceramides, Cholesterol & Squalane. Ideal for dry, sensitive, or post-procedure skin. Lightweight, hydrating & non-comedogenic.",
+                // description: "",
+                link: "",
+                category: ""
+            },
+            {
+                url: "./images/epibiome-medifacial.jpeg",
+                name: "epibiome medifacial",
+                metatitle: "Epibiome Medi facial Gel – Pre & Probiotic Skincare for Advanced Repair",
+                description: "Epibiome Medi Facial is a calming gel that restores the skin’s microbiome. With prebiotics, probiotics, salicylic acid, shea butter, and oat oil, it soothes irritation, hydrates deeply, and strengthens the skin barrier—ideal for post-treatment or daily repair.",
+                // description: "",
+                link: "",
+                category: ""
+            },
+            {
+                url: "./images/Selfyskin-Reboot-Gel.jpeg",
+                name: "Selfyskin Reboot Gel",
+                metatitle: "Selfyskin Reboot Gel | Cell Regenerative Therapy with NAD, PDRN & Exosomes.",
+                description: "Revive and rejuvenate your skin with Selfyskin Reboot Gel – an advanced formulation designed for cell regenerative therapy. Infused with cutting-edge actives like NAD 1%, PDRN 1000 ppm, and Exosome 1%, this gel helps boost skin repair, hydration, and overall vitality. Perfect for post-procedure recovery or daily rejuvenation, this gel supports cellular renewal for visibly healthier and more youthful skin.",
+                // description: "",
+                link: "",
+                category: ""
+            },
+            {
+                url: "./images/Excyd-callus-removing-booties.jpeg",
+                name: "Excyd callus removing booties",
+                metatitle: "",
+                description: "",
+                // description: "",
+                link: "",
+                category: ""
+            },
+            {
+                url: "./images/Selfyskin-scrub.jpeg",
+                name: "Selfyskin scrub",
+                metatitle: "",
+                description: "",
+                // description: "",
+                link: "",
+                category: ""
+            }
+        ];
+
+        const SkincareProducts = [
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2025/03/uv-off-1000x1000.jpg",
+                name: "UV OFF SUNSCREEN SPF 60.",
+                metatitle: "Serum-in-gel technology| Vitamin C| Ferulic Acid| Photoprotection| Hyperpigmentation| UV-stable filters| COLIPA Guideline Tested",
+                description:"UV OFF Sunscreen SPF 60 is ideal for daily protection. With serum in gel technology for lightweight and fast absorbtion. Powered with Vitamin C and Ferulic Acid, this sunscreen not only shields your skin but also helps fade hyperpigmentation, dark spots and uneven tone caused by sun exposure. Aloe Vera and other hydrating agents provide hydration all around the day while improving skin clarity. COLIPA Guideline Tested Photoprotection Skin Lightening Sunscreen. Specially crafted for all skin types, including those with melasma, acne, hyperpigmentation, or aging skin. Its UV stable filters from Germany and Switzerland ensure trusted protection—without clogging pores or causing irritation. ",
+                //description: "A lightweight, non-greasy vitamin C infused sunscreen that shields against UVA/UVB rays. Ideal for daily sun protection with smooth finish and hydrated feel.",
+                link: "https://cosmosafehealthcare.com/product/uv-off-sunscreen/",
+                category: "Skin Care"
+            },
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2025/04/UV-OFF-GREEN-1000x1000.jpg",
+                name: "UV OFF GREEN SUNSCREEN",
+                metatitle: "Broad-spectrum protection| Red Algae Extract| Niacinamide (Vitamin B3) | Hyaluronic Acid, Photodamage| Non-comedogenic| Chemical-free SPF",
+                description: "GREEN SUNSCREEN India’s first clinically backed natural sunscreen. UV OFF GREEN Sunscreen is a clinically developed, 100% natural sunscreen designed for even the most sensitive skin. Enriched with red algae, niacinamide, and hyaluronic acid, it shields your skin from harmful UVA/UVB rays while promoting a glowing, healthy complexion. This paraben-free, chemical-free SPF formula contains no harsh additives—only soothing, skin-loving ingredients that hydrate, repair, and protect.",
+                //description: "Non-greasy sunscreen infused with powerful natural ingredients like Red Algae to enhance hydration, improve elasticity, and provide antioxidation. Gentle and safe for all skin types.",
+                link: "https://cosmosafehealthcare.com/product/uv-off-green-sunscreen/",
+                category: "Skin Care"
+            },
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2025/04/3-step-dermafacial-1-1000x1000.jpg",
+                name: "3 in 1 Derma Facial",
+                metatitle: "Salicylic Acid| Lactic Acid| Mandelic Acid| Niacinamide| Glycolic Acid| Centella Asiatica| Skin Barrier Restoration",
+                description: "3 in 1 Derma Facial is an advanced multi-step skincare treatment crafted to exfoliate, hydrate, and restore skin health in just one session. Designed especially for oily and combination skin, this at home facial delivers professional-grade results through a carefully curated sequence of three potent formulas. Step 1: Glow Serum – A powerful blend of Salicylic Acid, Lactic Acid, Mandelic Acid, and Hyaluronic Acid that exfoliates dead skin, unclogs pores, and enhances moisture retention. Step 2: Facial Sheet Mask – Infused with Niacinamide, Glycolic Acid, Centella Asiatica, and Glutathione to brighten skin tone, reduce dullness, and calm irritation. Step 3: Repair Serum – A restorative cocktail of D-Panthenol, Caffeine, and Allantoin to soothe, hydrate, and strengthen the skin’s natural barrier. Whether you're prepping for a special event or refreshing your skincare routine, the 3 in 1 Derma Facial leaves your skin glowing, hydrated, and visibly smoother. For Oily , combination skin.",
+                //description: "3 in 1 Derma Facial exfoliates, hydrates & repairs skin in 3 easy steps. Enriched with AHAs, Niacinamide & Hyaluronic Acid. For oily & combination skin.",
+                link: "https://cosmosafehealthcare.com/product/3-in-1-derma-facial/",
+                category: "Skin Care"
+            },
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2025/02/BUBBLE-BLAST-2-1000x1000.png",
+                name: "SelfySkin Bubble Face Mask",
+                metatitle: "Korean skincare technology| Bubbling action| Salicylic Acid| Niacinamide| Sodium Hyaluronate| Microneedling effect| Anti-pollution formula",
+                description: "Experience next-level skincare with the SelfySkin Bubble Face Mask, powered by innovative Korean skincare technology. This advanced mask delivers a unique bubbling action that deeply cleanses, exfoliates, and detoxifies, leaving your skin refreshed, radiant, and visibly clearer. Infused with Salicylic Acid for pore purification, Niacinamide for brightening, and Sodium Hyaluronate for hydration, this mask works effectively against daily pollution, dullness, and uneven skin tone. The non-invasive bubbling technology mimics a gentle microneedling effect, promoting cell turnover without irritation. Perfect for oily and combination skin, the SelfySkin Bubble Face Mask combines fun, innovation, and results in one easy step. Anti-pollution formula protects from environmental damage.",
+                //description: "SelfySkin Bubble Face Mask exfoliates, detoxifies & brightens skin. With Salicylic Acid & Niacinamide. Ideal for oily & combination skin. Korean skincare tech.",
+                link: "https://cosmosafehealthcare.com/product/SelfySkin-bubble-face-mask/",
+                category: "Skin Care"
+            },
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2024/04/excyd-salicylic-acid-serum-Image-1-1000x1000.jpg",
+                name: "Excyd Salicylic Acid 2% BHA Serum",
+                metatitle: "Salicylic Acid (BHA) | pH 2.5 formulation| Tea Tree Oil| Hyaluronic Acid| Non-comedogenic| Post-acne hyperpigmentation| Sebum regulation",
+                description: "India’s first pure 2% Salicylic Acid serum with pH 2.5, uniquely formulated to treat acne and exfoliate gently without irritation. Powered by blend of Salicylic Acid, Tea Tree Oil, Hyaluronic Acid, and Aloe Vera, this serum works effectively on acne, blackheads, whiteheads, and post-acne marks. Clinically proven to reduce clogged pores, regulate oil production, and minimize the appearance of open pores while fading hyperpigmentation for a clearer, more even-toned complexion. Enriched with hydrating and soothing agents to ensure skin comfort while targeting imperfections. Clinically tested on acne-prone and sensitive skin. Hypoallergenic, fragrance-free, non-comedogenic, and sodium salt free. Defends Oiliness, Clogged Pores, Inflammation, Hyperpigmentation.",    
+                //description: "Excyd 2% Salicylic Acid Serum targets acne, unclogs pores, fades dark spots & controls oil. With Tea Tree Oil & Hyaluronic Acid. Fragrance-free & noncomedogenic.",
+                link: "https://cosmosafehealthcare.com/product/excyd-serum/",
+                category: "Skin Care"
+            },
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2024/04/EXNE-FACEWASH-1000x1000.jpg",
+                name: "Exne Facewash",
+                metatitle: "Salicylic Acid (BHA) | Glycolic Acid (AHA) |Niacinamide (Vitamin B3) |D-Panthenol (Provitamin B5) |Willow Bark Extract| Microform Quick Rinse Technology| Non-comedogenic",
+                description: "EXNE Face Wash is your daily solution for oily, acne-prone skin. This clinically tested, gentle yet powerful cleanser combines the exfoliating power of Salicylic Acid and Glycolic Acid with the hydrating boost of Niacinamide and D-Panthenol. It fights acne, blackheads, and whiteheads, while keeping your skin smooth, refreshed, and glowing. Formulated with natural Willow Bark and Coffea Arabica Extract, EXNE Face Wash dives deep into your pores to clear impurities, reduce breakouts, and calm irritation. Its lightweight formula moisturizes as it cleanses, helping prevent dryness while enhancing your skin's natural radiance. With Microform Quick Rinse Technology that uses tiny micro bubbles to gently lift dirt, oil, and makeup from the skin. It rinses off easily, leaving no residue—ideal for all skin types, especially sensitive skin.",
+                //description: "EXNE Face Wash for oily skin with Salicylic Acid, Niacinamide & natural extracts. Gently exfoliates, hydrates & fights acne, blackheads, and whiteheads.",
+                link: "https://cosmosafehealthcare.com/product/exne-face-wash/",
+                category: "Skin Care"
+            },
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2025/04/osumglo-facewash-1000x1000.png",
+                name: "Osumglo Foaming Face Wash",
+                metatitle: "Vitamin C (Ascorbic Acid) | Niacinamide (Vitamin B3) | Hyaluronic Acid| Anti-pollution agents| Prebiotics and Postbiotics| Microbiome balance| Built-in cleansing brush technology",
+                description: "Formulated with Clinically-backed ingredients including Vitamin C, Niacinamide (Vitamin B3), and Hyaluronic Acid to brighten, hydrate, and even out skin tone. With anti-pollution ingredients and pre/post-biotics, it protects and balances your skin for a fresh, glowing look. Clinically proven to deeply cleanse using a built-in brush that effectively removes dirt, excess oils, and makeup without stripping the skin. Dermatologist tested and clinically proven to be gentle on all skin types, including sensitive skin. Defends against 5 signs of skin sensitivity – Dryness, Irritation, Dullness, Uneven Tone, and Weakened Skin Barrier.",
+                //description: "Osumglo Foaming Face Wash with Vitamin C, Niacinamide & Hyaluronic Acid deeply cleanses, brightens, and hydrates skin. Built-in brush for gentle exfoliation.",
+                link: "https://cosmosafehealthcare.com/product/osumglo-foaming-face-wash/",
+                category: "Skin Care"
+            },
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2024/04/solar-alt-1000x1000.jpg",
+                name: "Solar ALT Sunscreen Balm",
+                metatitle: "Mineral-based sunscreen| ALL Light Technology| Photostable| Infrared protection (IR-A) | Non-comedogenic| Tinted SPF| Visible light protection",
+                description: "SOLAR ALT Sunscreen Balm is a clinically tested, mineral-based SPF 50 formula that offers high-level sun protection with a natural tint to even out your skin tone. With ALL Light Technology to protects against a broader range of light spectrums than traditional sunscreens, including UVA, UVB, visible light, and even some infrared rays. Clinically Designed for sensitive and acne-prone skin in mind, this non-comedogenic balm provides a lightweight, photostable shield against harmful UVA and UVB rays—without clogging pores or leaving behind any residue. The smooth, tinted finish blends seamlessly into the skin, making it perfect for no-makeup days or as a base under makeup. It is clinically designed and tested for effective, safe sun care.",
+                //description: "SOLAR ALT is a mineral-based, clinically designed tinted sunscreen balm with SPF 50. Lightweight, photostable, noncomedogenic, and leaves no residue—ideal for daily sun protection.",
+                link: "https://cosmosafehealthcare.com/product/solar-alt-sunscreen-balm/",
+                category: "Skin Care"
+            },
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2024/04/moigel-1000x1000.jpg",
+                name: "Moigel Moisturizing Gel",
+                metatitle: "Prebiotics (Alpha-Glucan Oligosaccharide) | Zinc PCA (Sebum Regulation) | Pentavitin (Moisture Retention) |Hyaluronic Acid (Hydration) |Provitamin B5 (D-Panthenol) |Niacinamide (Barrier Repair & Anti-inflammatory) |Skin Microbiome Balance",
+                description: "A lightweight, oil-free gel hydrating moisturizer formulated specifically for acne-prone, oily, and sensitive skin. Balanced technology of hydration, nourishment and skin barrier support. Enriched with prebiotics and skin-soothing agents, it helps balance the skin microbiome while delivering intense hydration and protection. Clinically tested for sensitive and compromised skin, Moigel helps calm irritation, replenish moisture, and protect the skin barrier— ideal before and after chemical peels. Formulated with alpha-glucan oligosaccharide, zinc PCA, Pentavitin, hyaluronic acid, provitamin B5, and niacinamide to soothe, hydrate, and protect oily and sensitive skin types.",
+                //description: "Moisturizing Gel with hyaluronic acid & prebiotics to hydrate, soothe, and protect oily and acne-prone skin. Ideal for sensitive skin and post-peel care.",
+                link: "https://cosmosafehealthcare.com/product/moigel-moisturizing-gel/",
+                category: "Skin Care"
+            },
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2024/04/MELALES-NIGHT-SERUM-1000x1000.jpg",
+                name: "Melales Night Skin Serum ",
+                metatitle: "Unionised Free-Form Acids| Glycolic Acid (AHA) | Salicylic Acid (BHA) |L-Ascorbic Acid (Vitamin C) | Niacinamide (Vitamin B3) |Skin Cell Turnover|D-Panthenol (Provitamin B5)",
+                description: "Clinically tested serum formula with 7 unionised free-form acids for enhanced bioavailability, designed to treat melasma, acne, and hyperpigmentation. With Fusion of Glycolic, Salicylic, Lactic, L-Ascorbic, Malic, Gluconic, Tartaric, and Citric acids along with Niacinamide, D-Panthenol, and Aloe Vera to target uneven skin tone and promote smoother, radiant skin. Clinically proven to accelerate skin renewal, reduce dark spots, and minimize breakouts while improving hydration and calming irritation. Clinically tested and suitable for acne-prone, oily, and normal skin",
+                //description: "Melales Night Serum with 7 clinically tested acids, Niacinamide, and Aloe Vera targets pigmentation, acne, and dull skin. Brightens and renews while hydrating.",
+                link: "https://cosmosafehealthcare.com/product/melales-night-serum/",
+                category: "Skin Care"
+            },
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2024/04/MELALES-NANO-1000x1000.jpg",
+                name: "Melales Nano ",
+                metatitle: "Liposomal Nano Kojic Acid| Kojic Acid Dipalmitate| Depigmentation Factor 2U| Melanin Synthesis Inhibition| Arbutin (Skin Brightening Agent) |Niacinamide (Barrier Support & Tone Correction)|Allantoin (Anti-inflammatory & Healing)",
+                description: "Melales Nano Cream is a next-generation brightening formula featuring Liposomal Nano Kojic Acid, designed to deeply penetrateand treat stubborn dark spots, post-inflammatory hyperpigmentation (PIH), and uneven skin tone. This advanced depigmentation solution harnesses a powerful blend of skin-lightening and soothing ingredients to deliver visible results, even on acne-prone and oily skin. Formulated with Nano Kojic Acid 1%, Kojic Acid Dipalmitate 4%, and Depigmentation Factor 2U, this cream disrupts melanin production while Arbutin and Niacinamide support tone correction and hydration. Allantoin helps to calm irritation and support skin healing—making this a complete solution for clearer, more even-toned skin. Non-comedogenic and suitable for daily use.",
+                //description: "Melales Nano with liposomal Kojic Acid targets dark spots, PIH & uneven tone.",
+                link: "https://cosmosafehealthcare.com/product/melales-nano/",
+                category: "Skin Care"
+            },
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2024/04/HOLY-HA-1000x1000.png",
+                name: "Holy HA Serum",
+                metatitle: "Skin Contact Release Technology| Microsphere Hyaluronic Acid| Ceramide NG| Squalene| Moisture Retention| Skin Barrier Strengthening| Non-comedogenic",
+                description: "Clinically proven advanced epidermal repair serum formulated with Skin Contact Release Technology to deliver deep hydration, fast absorbing and improve skin resilience. Clinically supported effective small molecules of Hyaluronic Acid in Microsphere Technology, Ceramide NG, and Squalene, it boosts moisture retention, restores skin elasticity, and visibly reduces the appearance of fine lines and wrinkles, Strengthen skin barrier. Clinically tested to improve overall skin texture, tone, and hydration without clogging pores or irritating sensitive skin. Hypoallergenic, non-comedogenic, and suitable for all skin types.",
+                //description: "Holy HA Serum with Hyaluronic Acid Microspheres, Ceramide NG & Squalene deeply hydrates, firms, and smooths fine lines. Lightweight, non-comedogenic, and safe for all skin types.",
+                link: "https://cosmosafehealthcare.com/product/holy-ha-serum/",
+                category: "Skin Care"
+            },
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2024/04/ALT-1000x1000.jpg",
+                name: "SelfySkin ALT Cream ",
+                metatitle: "Iron Oxides (Blue Light Protection) |Tetrahydrocurcumin (Anti-inflammatory & Antioxidant) |Niacinamide (Pigmentation and Barrier Support) |Aloe Vera (Hydration & Soothing) |Digital Light Damage Mitigation| Non-comedogenic Formulation| Hyperpigmentation Correction",
+                description: "SelfySkin ALT Cream is a clinically tested formula designed to protect and restore skin exposed to blue light and visible light damage. Powered by clinically proven iron oxides, this lightweight cream acts as a protective barrier, while Tetrahydrocurcumin, Niacinamide, and Aloe Vera work together to reduce hyperpigmentation, correct uneven skin tone, and calm inflammation. Whether you're tackling melasma, dark spots, or digital light damage, SelfySkin ALT Cream helps even out skin tone and provides gentle hydration, making it ideal for oily and normal skin. For dry skin types, pair with a moisturizer for best results. Clinically proven blue light protection with Iron Oxides Hydrates and soothes with Aloe Vera Non-comedogenic, lightweight texture for daily use",
+                //description: "SelfySkin ALT Cream shields skin from blue light, corrects melasma & dark spots. Ideal for oily, normal & dry skin with moisturizer.",
+                link: "https://cosmosafehealthcare.com/product/SelfySkin-alt-cream/",
+                category: "Skin Care"
+            },
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2024/08/UV-Off-cera-1000x1000.jpg",
+                name: "UV OFF CERA",
+                metatitle: "Ceramides| Broad-spectrum protection| Skin barrier repair| Non-comedogenic| Transepidermal water loss (TEWL) | Photoaging| Water-resistant SPF",
+                description: "UV OFF CERA Clinically proved Sunscreen with SPF broad spectrum protection with SPF 80 barrier repairing power of ceramides, making it ideal for dry, sensitive skin or reactive skin ,Premature aging, Sunburn, and Skin cancer. Enriched with ceramides, this lightweight, non-comedogenic formula helps restore and maintain your skin’s natural moisture barrier while defending against harmful UVA and UVB rays. It absorbs quickly without leaving a white cast or greasy feel—just calm, protected, and healthy-looking skin. Ceramide-rich formula to help strengthen and soothe the skin barrier SPF protection shielding against premature aging and sun damage Non-irritating, paraben-free, and free from harsh chemicals Lightweight, non-greasy texture, Water resistant—perfect for everyday use .",
+                //description: "Broad spectrum protection SPF moisturizer protecting against UVA/UVB. Advanced SPF protection while nourishing your skin with ceramides. A gentle, non-greasy formula for sensitive and dry skin – paraben-free and dermatology tested.",
+                link: "https://cosmosafehealthcare.com/product/uv-off-cera/",
+                category: "Skin Care"
+            },
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2024/04/uv-off-cera-1000x1000.jpg",
+                name: "UV OFF CERA SPF 80",
+                metatitle: "SPF 80| COLIPA-compliant| Broad-spectrum protection| Ceramides| Antioxidants| Transepidermal water loss (TEWL) |Photoaging",
+                description: "Formulated with SPF 80 under COLIPA-compliant guidelines, UV OFF CERA SPF 80 delivers powerful broad-spectrum protection against UVA and UVB rays—ideal for long sun exposure, outdoor activities, and post-treatment care. It’s infused with ceramides to strengthen the skin barrier, and antioxidants to neutralize environmental stressors. The calming formula soothes sensitivity. Lightweight, non-greasy feel, water resistant Broad-spectrum protection from UVA and UVB rays Crafted with no alcohol, no fragrance and paraben free for all skin types, especially for acne prone skin.",
+                //description: "Get maximum sun protection with UV OFF CERA SPF 80 – advanced sunscreen enriched with ceramides for skin barrier support. High SPF for strong sun exposure and urban pollution.",
+                link: "https://cosmosafehealthcare.com/product/uv-off-cera-spf-80/",
+                category: "Skin Care"
+            },
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2024/04/mi-cleanser-1000x1000.jpg",
+                name: "MiE Cleanser ",
+                metatitle: "Oat Lipid E| Niacinamide (Vitamin B3) | Micellar Technology| Transepidermal Water Loss (TEWL) | Skin Barrier Maintenance| Non-foaming Formula| Sulfate- and Paraben-free",
+                description: "MiE Cleanser Plus Toner-- Clinically tested Formulated with clinically backed blend of Oat Lipid E and Niacinamide (Vitamin B3) to maintain the skin’s natural barrier and reduce irritation. Clinically proven micellar technology that gently cleanses and tones the skin without the need for rinsing, while reducing transepidermal water loss (TEWL) and promoting hydration. Clinically certified for its mild, non-foaming formula that is ideal for dry, sensitive, and acne-prone skin. Formulated without sulphates, parabens, and fragrance.",
+                //description: "MiE Cleanser with Oat Lipid E & Niacinamide gently cleanses, tones, and hydrates without rinsing. Non-foaming, perfume-free formula for dry and acne-prone skin.",
+                link: "https://cosmosafehealthcare.com/product/mie-cleanser-tonner/",
+                category: "Skin Care"
+            },
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2024/04/Moicera-Facial-Moisturising-Barrier-Cream-Image-1000x1000.jpg",
+                name: "Moicera Facial Moisturising Barrier Cream ",
+                metatitle: "Multi-Emulsion Lock-in Moisture Technology| Ceramides (Barrier Repair) | Hyaluronic Acid (Hydration) |Bioactive Pentavitin (Moisture Retention) |Niacinamide (Anti-inflammatory & Tone Correction) |Arbutin (Skin Brightening) | Ascorbyl |Tetraisopalmitate (Stable Vitamin C Derivative)",
+                description: "INSTANT HYDRATION - Powered by Multi-Emulsion Lock-in Moisture Technology, this facial barrier cream delivers deep, long lasting hydration while restoring radiance to dull, tired skin. Clinically blended formula of ceramides, hyaluronic acid, bioactive pentavitin, niacinamide, arbutin, and ascorbyl tetraisopalmitate, this daily moisturizer strengthens the skin barrier, evens skin tone, and soothes irritation. Provides 48-hour hydration with a lightweight, non-comedogenic formula that won’t clog pores. Clinically proven to be gentle on all skin types, including sensitive skin.",
+                //description: "Moicera Facial Moisturising Barrier Cream with Multi-Emulsion Technology delivers 48-hour hydration, brightens dull skin & strengthens the skin barrier. Packed with ceramides, hyaluronic acid & niacinamide.",
+                link: "https://cosmosafehealthcare.com/product/moicera-facial-moisturising-barrier-cream/",
+                category: "Skin Care"
+            },
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2024/04/RELIEVES-1000x1000.jpg",
+                name: "SelfySkin Strong Moisturizer",
+                metatitle: "Oil/Water/Oil (O/W/O) Emulsion Technology| Shea Butter (Emollient) |Hyaluronic Acid (Hydration) |Ceramide NG (Barrier Repair) |Plant-Based Oils (Almond, Olive, Castor Oil) |48-hour Hydration| Pruritus Relief",
+                description: "Intensely nourishes and hydrates dry to very dry skin with advanced O/W/O (OIL/WATER/OIL) emulsion technology for long-lasting comfort. Formulated with a science-backed blend of shea butter, hyaluronic acid, ceramide NG, and plant-based oils (almond, olive, and castor oil), this strong moisturizer replenishes moisture, strengthens the skin barrier, and helps relieve irritation and itching. Provides 48-hour hydration while enhancing skin tone and texture. 100% of users agree skin felt more hydrated, radiant, and balanced with continues use. Clinically tested and proven to be gentle on sensitive and eczema prone skin.",
+                //description: "Discover SelfySkin Strong Moisturizer – powered by O/W/O emulsion technology with ceramide NG, hyaluronic acid & shea butter for intense hydration, skin barrier repair & lasting comfort. Perfect for dry, irritated & sensitive skin.",
+                link: "https://cosmosafehealthcare.com/product/strong-moisturizer/",
+                category: "Skin Care"
+            },
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2024/04/SelfySkin-AARA-Facial-Gel-20GM-Image-1-1000x1000.jpg",
+                name: "SelfySkin AARA Facial Gel ",
+                metatitle: "Hydroxypinacolone Retinoate (HPR) |Retinoic Acid Receptor Binding| Bakuchiol (Retinol Alternative) |Squalene (Skin Barrier Support) |Oat Kernel Oil (Anti-inflammatory) |Vitamin E (Antioxidant) |Cellular Anti-Aging Mechanism",
+                description: "Advanced retinoid-based lightweight facial gel designed to target multiple signs of aging while being gentle on sensitive skin. Powered by clinically tested, patented Hydroxypinacolone Retinoate (HPR), it delivers visible anti-aging results by binding directly to retinoic acid receptors in skin cells—without the irritation 0f retinols. Ideal for reducing fine lines, wrinkles, pigmentation, and dark circles, AARA works in just 2 seconds to begin its action at the cellular level. Enhanced with bakuchiol, squalene, oat kernel oil, and vitamin E, it hydrates, soothes, and strengthens the skin barrier—making it safe even for sensitive and acne-prone skin. Not for dry skin.",    
+                //description: "Patented HPR reduces fine lines, dark circles, and pigmentation. Gentle retinol formula for sensitive, oily, and normal skin.",
+                link: "https://cosmosafehealthcare.com/product/aara-facial-gel/",
+                category: "Skin Care"
+            },
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2025/04/WHA-1000x1000.jpg",
+                name: "SelfySkin Aloe Witch Hazel Gel ",
+                metatitle: "Emulsifier-free formulation| Non-comedogenic| Niacinamide (Vitamin B3) | Witch Hazel (Hamamelis Virginiana) | D-Panthenol (Provitamin B5) |Sebum regulation| Skin barrier repair",
+                description: "SelfySkin Aloe Witch Hazel Gel is a lightweight, emulsifier-free, oil free gel moisturizer designed for acne-prone, oily, and sensitive skin. Powered by Niacinamide, Witch Hazel, D-Panthenol, and Aloe Vera, which deeply hydrates without clogging pores or causing breakouts. This non-comedogenic gel regulates excess sebum, calms irritated skin, and supports skin barrier recovery—making it ideal for pre- and post-procedure care. Its fast-absorbing, non-greasy texture leaves your skin fresh, balanced, and healthy-looking.",
+                //description: "Hydrate and soothe acne-prone, oily skin with SelfySkin Aloe Witch Hazel Gel. Oil-free, non-comedogenic, and ideal for sensitive, post-procedure skin.",
+                link: "https://cosmosafehealthcare.com/product/SelfySkin-aloe-witch-hazel-gel/",
+                category: "Skin Care"
+            },
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2024/04/vit-c-1000x1000.jpg",
+                name: "Vitamin C Clay Alginate Mask",
+                metatitle: "Ethyl Ascorbic Acid (Vitamin C) | Antioxidant protection|  Diatomaceous Earth| Titanium Dioxide| Alginate base| Moisture barrier repair| Skin detoxification",
+                description: "SelfySkin Vitamin C Clay Alginate Mask Revive your skin with the SelfySkin Vitamin C Clay Alginate Mask, a high-performance facial treatment designed to brighten dull skin, improve firmness, and repair the moisture barrier. Perfect for use during facial procedures or as part of a weekly skincare routine, this mask delivers professional-grade glow from the comfort of your home. Powered by Ethyl Ascorbic Acid (Vitamin C) for antioxidant protection and brightening, the formula also includes Diatomaceous Earth and Titanium Dioxide to detoxify and support skin structure. The alginate base ensures optimal delivery of actives, leaving skin smoother, tighter, and more radiant with every use. This rejuvenating clay mask is suitable for all skin types, especially those dealing with pigmentation, tanning, dullness, or uneven skin tone.",    
+                //description: "Vitamin C Clay Alginate Mask brightens, tightens & restores moisture barrier. For dull, pigmented, tanned skin. Suitable for all skin types. Glow-boosting care.",
+                link: "https://cosmosafehealthcare.com/product/vitamin-c-clay-alginate-mask/",
+                category: "Skin Care"
+            },
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2024/04/black-clay-mask_1-1000x1000.jpg",
+                name: "Black Clay Alginate Mask",
+                metatitle: "Charcoal| Diatomaceous Earth| Titanium Dioxide| Iron Oxide| Alginate| Pore tightening| Oil absorption",
+                description: "Reveal cleaner, brighter skin with the SelfySkin Black Clay Alginate Mask, formulated to detoxify, exfoliate, and tighten pores. Infused with charcoal, vitamins, and natural minerals, this powerful treatment draws out impurities, absorbs excess oil, and revitalizes dull, congested skin. Ideal for oily and combination skin, this mask is especially effective during facial procedures or as a weekly skin-clarifying treatment. Diatomaceous Earth and Titanium Dioxide gently exfoliate and soothe, while Iron Oxide enhances skin radiance. Aloe Vera provides calming hydration to prevent dryness or irritation. Perfect for those struggling with blackheads, whiteheads, and enlarged pores, the mask promotes a smoother, refined texture and a more even complexion.",
+                //description: "Purify and brighten oily, dull skin with SelfySkin Black Clay Alginate Mask. Removes blackheads, tightens pores & controls sebum. Ideal for facials.",
+                link: "https://cosmosafehealthcare.com/product/black-clay-alginate-mask/",
+                category: "Skin Care"
+            },
+            {
+                url: "https://cosmosafehealthcare.com/wp-content/uploads/2024/04/collagen-caly-1-1000x1000.jpg",
+                name: "Collagen Clay Alginate Mask",
+                metatitle: "Hydrolyzed Collagen| Diatomaceous Earth| Titanium Dioxide| Alginate| Skin firming| Oil-water balance| Pore detoxification",
+                description: " SelfySkin Collagen Clay Alginate Mask	Achieve visibly firmer, smoother, and radiant skin with the SelfySkin Collagen Clay Alginate Mask – a glass skin formula crafted to deeply cleanse, balance, and rejuvenate all skin types. Powered by Hydrolyzed Collagen, this mask boosts elasticity and promotes skin firming while reducing fine lines and wrinkles. The combination of Diatomaceous Earth and Titanium Dioxide helps unclog pores, detoxify skin, and improve clarity by drawing out excess oil, dirt, and blackheads. Alginate provides a soothing, cooling effect that hydrates the skin and reduces redness and irritation – making it ideal for use during or after facial procedures. Suitable for all skin types, especially sensitive, oily, and dull skin, this mask balances oil-water levels while enhancing the skin's natural glow and smooth texture.",
+                //description: "Hydrating collagen clay mask that tightens pores, removes blackheads & restores glow. Ideal for oily, sensitive & dull skin. For glass skin effect.",
+                link: "https://cosmosafehealthcare.com/product/collagen-clay-alginate-mask/",
+                category: "Skin Care"
+            },
+            {
+                url: "https://search-product-psi.vercel.app/images/VbluPro.jpeg",
+                name: "VbluPro",
+                metatitle: "Broad-spectrum sunscreen| Blue light protection| Mineral UV filter| Niacinamide skincare benefits| Iron oxides for visible light defense| Melasma treatment support| Ceramide barrier repair",
+                description: "VbluPro – Advanced Light Shield Sunscreen SPF 30 is a scientifically formulated, broad-spectrum sunscreen offering triple protection against UVA, UVB, Blue Light, Visible Light, and Infrared Radiation. It contains Titanium Dioxide for UV filtration, and Iron Oxides to block blue light and reduce pigmentation—ideal for melasma and screen-induced damage. Niacinamide brightens skin, improves texture, and strengthens the barrier, while Arbutin targets melanin synthesis to fade dark spots. Panthenol soothes and hydrates, Laminaria Digitata Extract protects against oxidative stress, and a Ceramide Complex restores and reinforces the skin’s natural lipid barrier. Lightweight and non-comedogenic, VbluPro is suited for all skin types, especially sensitive or pigmentation-prone skin.",
+                 //description: "VbluPro – Advanced Light Shield Sunscreen SPF 30 is more than just a sunscreen — it’s smart protection for your skin. It protects you from the sun’s UVA and UVB rays, but also from blue light from screens, visible light, and heat (infrared rays) that can cause pigmentation, dark spots, and early aging.It’s perfect for people with melasma, sensitive skin, or those who spend long hours on phones, laptops, or under the sun.Key ingredients like Titanium Dioxide protect from sunburn, Iron Oxides block screen and sunlight damage, Niacinamide brightens your skin and tightens pores, and Arbutin helps fade dark spots. Panthenol and Laminaria digitata seaweed extract calm and hydrate your skin, while Ceramides strengthen your skin’s natural barrier.It’s light, non-sticky, and safe for all skin types – your go-to daily sunscreen for glowing, even-toned skin",
+                link:"",
+                category: "Skin Care"
+            },
+            {
+                url: "https://search-product-psi.vercel.app/images/Uv-off-spray.jpeg",
+                name: "UV OFF SPRAY SUNSCREEN",
+                metatitle: "Ethylhexyl Methoxycinnamate| Bis-Ethylhexyloxyphenol Methoxyphenyl Triazine |Tocopherol |Haematococcus Pluvialis Extract| Squalane| Avena Sativa Kernel Oil",
+                description: "UV OFF Spray Sunscreen is a dermatologically advanced formula offering SPF 50 PA+++ broad-spectrum protection, ideal for high UV exposure.It uses organic UV filters like Ethylhexyl Methoxycinnamate, Tinosorb S, and Oxybenzone to absorb and neutralize UVA/UVB rays, reducing the risk of sunburn, photoaging, and skin cancer.Enriched with Tocopherol (Vitamin E) and Astaxanthin from Haematococcus pluvialis, it combats oxidative stress by neutralizing free radicals.Its emollient blend—including Squalane, Oat Kernel Oil, and Sunflower Seed Oil—supports hydration and barrier repair, while soothing the skin.The lightweight, non-comedogenic spray ensures even, invisible coverage with no white cast.Water-resistant and fast-absorbing, it’s perfect for outdoor activities, sports, and all skin types.",
+                 //description: "UV-OFF SPRAY SUNSCREEN  This innovative clear and invisible sunscreen spray offers broad-spectrum protection with SPF 50 and PA++++, shielding your skin from harmful UVA & UVB rays. Powered with fast even coverage technology, it ensures no white cast and zero stickiness—just smooth, effortless application.Formulated with antioxidants ,natural oils and water-resistant properties, this high-protection body spray keeps your skin hydrated & guarded during activities like swimming, hiking, beach days, and sports. The lightweight formula absorbs instantly and is ideal for all skin types, leaving a breathable, invisible finish.Whether you're hitting the beach or the mountains, UV-Off Spray Sunscreen is your on-the-go shield for ultimate sun protection.",
+                link:"",
+                category: "Skin Care"
+            },
+            {
+                url: "https://search-product-psi.vercel.app/images/Astabiome.jpeg",
+                name: "SelfySkin ASTABIOME",
+                metatitle: "Astaxanthin |BioEcolia |CICA Exosome |Alpha-Glucan Oligosaccharide |Sodium Hyaluronate |Tocophereryl Acetate (Vitamin E) |Titanium Dioxide ",
+                description: "SelfySkin ASTABIOME is an advanced mineral sunscreen formulated through Cell Molecular Science, offering SPF 50 | PA++++ for superior UVA/UVB protection. Infused with Astaxanthin, a powerful antioxidant, it protects against photoaging and oxidative stress, while BioEcolia supports microbiome balance to strengthen the skin’s natural defense. CICA Exosome enhances skin repair and reduces inflammation, making this formula ideal for sensitive or stressed skin. With added Squalane, Panthenol, and Sodium Hyaluronate, it hydrates, calms, and reinforces the skin barrier—delivering daily sun defense with anti-aging and healing benefits.",
+                 //description: "Astabiome Cell Molecular Science SPF 50 | PA++++ is a high-performance sunscreen formulated to protect, nourish, and rejuvenate your skin at the cellular level. Infused with cutting-edge bioactives sourced from Switzerland, France, and Japan, this dermatologically advanced sunscreen goes beyond sun protection to deliver anti-aging, barrier-strengthening, and soothing benefits.Powered by Astaxanthin, a potent antioxidant derived from Haematococcus Pluvialis, this formulation boosts skin elasticity and fights visible signs of aging. BioEcolia, a French prebiotic sugar, balances the skin’s microbiome, fortifying its defense system. Japanese-sourced CICA Exosome accelerates skin healing and calms inflammation for visibly smoother skin.",
+                link:"",
+                category: "Skin Care"
+            },
+            {
+                url: "https://search-product-psi.vercel.app/images/yuki.jpeg",
+                name: "SelfySkin YUKi White Gold",
+                metatitle: "Bio-Placenta Peptides| CICA Exosomes| Matrixyl 3000| Niacinamide| Hyaluronic Acid| Alpha-Glucan Oligosaccharide| Lipid Barrier Repair",
+                description:"SelfySkin YUKi White Gold is a scientifically advanced dermal rejuvenation cream formulated with global biotech actives to visibly repair, hydrate, and strengthen the skin. Powered by Bio-Placenta peptides (from Korea) that stimulate collagen and improve skin texture, CICA exosomes (Japan) to calm inflammation and accelerate healing, and Matrixyl 3000 (France) to reduce wrinkles and boost elasticity, it delivers targeted anti-aging and post-procedure recovery benefits.Niacinamide brightens and evens skin tone, while D-Panthenol, Allantoin, and Hyaluronic Acid deeply hydrate and soothe. A blend of Black Currant and Sunflower oils repairs the lipid barrier, and Alpha-Glucan Oligosaccharide protects the skin microbiome.Suitable for all skin types—including sensitive and post-treatment skin—this non-comedogenic, prebiotic-rich formula leaves skin plump, radiant, and firm.",
+                //description: "SelfySkin YUKi White Gold is a powerful skin repair and anti-aging cream made with advanced global ingredients for glowing, youthful, and healthy skin. It helps reduce fine lines, firm sagging skin, and fade dark spots with collagen-boosting peptides from Korea. Soothing CICA from Japan calms redness and repairs damaged skin, while French Matrixyl smooths wrinkles and improves elasticity. Brightening niacinamide evens skin tone and reduces pores, while hydrating ingredients like hyaluronic acid, panthenol, and allantoin leave skin soft and plump. With nourishing black currant and sunflower oils for barrier repair and a natural prebiotic to protect the skin from pollution and sensitivity, this non-greasy, fast-absorbing cream is perfect for dry, oily, sensitive, aging, or post-treatment skin. Use it daily for visibly radiant, firm, and even-toned skin.",
+                link:"",
+                category: "Skin Care"
+            },
+            {
+                url: "https://search-product-psi.vercel.app/images/OM-3.jpeg",
+                name: "OM 3",
+                metatitle: "Caprylic/Capric Triglyceride |Sunflower Seed Oil | Echium Plantagineum Seed Oil | Ceramide Complex | Tocopherol Acetate (Vitamin E) | Arnica Oil |Castor Oil",
+                description:"OM-3 Milk Lipid is a scientifically formulated, ultra-nourishing skincare emulsion designed for intensive soothing and hydration. Powered by 93% emollient content and essential fatty acids, this gentle formula is suitable for all age groups, including infants and sensitive skin types. Its milk lipid complex restores skin barrier function, locks in moisture, and provides rapid relief from dryness and irritation.OM-3 combines safe, skin-compatible ingredients. Free from preservatives, it’s non-comedogenic, pH balanced, Preservative Free and suitable for long-term use",
+                //description: "OM-3 Milk Lipid is a scientifically formulated, ultra-nourishing skincare emulsion designed for intensive soothing and hydration. Powered by 93% emollient content and essential fatty acids, this gentle formula is suitable for all age groups, including infants and sensitive skin types. Its milk lipid complex restores skin barrier function, locks in moisture, and provides rapid relief from dryness and irritation.OM-3 combines safe, skin-compatible ingredients. Free from preservatives, it’s non-comedogenic, pH balanced, Preservative Free and suitable for long-term useIdeal for atopic dermatitis, eczema-prone skin, or anyone in need of deep moisturization without harsh additives.",
+                link:"",
+                category: "Skin Care"
+            },
+            {
+                url: "https://search-product-psi.vercel.app/images/Exne.jpeg",
+                name: "EXNE Foaming Gentle Body Wash",
+                metatitle: "Niacinamide|Sodium Lauroyl Sarcosinate|Polymnia Sonchifolia Root Juice| Panthenol (Vitamin B5) |Tea Tree Oil (Melaleuca alternifolia) |Allantoin",
+                description:"EXNE Foaming Gentle Body Wash is a dermatologically formulated cleanser that helps restore the skin’s natural microbiome balance. Enriched with prebiotics like Alpha-Glucan Oligosaccharide and Polymnia Sonchifolia Root Juice (Yacon Root), it supports healthy skin flora and helps reduce issues linked to fungal irritation, psoriasis, and sensitive skin. The formula includes Niacinamide, Panthenol, and Allantoin to soothe itching and strengthen the skin barrier. Tea Tree Oil and Apple Cider Vinegar provide antimicrobial action and pH balance, while sulfate-free surfactants like Sodium Lauroyl Sarcosinate offer gentle, effective cleansing.Free from soap, fragrance, and SLS, EXNE delivers a hydrating, non-irritating foam, ideal for daily use on delicate or compromised skin. Its compact, travel-friendly design makes it convenient for consistent skincare anywhere.",
+                //description: "EXNE Foaming Gentle Body Wash is scientifically crafted to support and restore your skin’s natural microbiome. Enriched with prebiotics and calming botanicals, it provides gentle cleansing while addressing itchy, irritated skin caused by fungal infections, psoriasis, or environmental stressors. This soap-free, fragrance-free, and SLS-free formulation is ideal for daily use on sensitive skin, ensuring a refreshing experience without dryness or irritation.Formulated to preserve skin’s protective barrier, EXNE also nourishes with plant extracts, tea tree oil, and niacinamide, making it the perfect body wash for those who care about what touches their skin",
+                link:"",
+                category: "Skin Care"
+            },
+            {
+                url: "https://search-product-psi.vercel.app/images/Exosome.jpeg",
+                name: "SelfySkin Exosome",
+                metatitle: "Exosomes | Cellular Regeneration | Alpha Hydroxy Acids (AHAs) | Niacinamide | Liposomal Delivery | Photoprotection | Antioxidant Therapy ",
+                description:"SelfySkin™ Exosome Facial Therapy is a comprehensive 6-step dermo-cosmeceutical protocol formulated to enhance skin regeneration, correct hyperpigmentation, and fortify the skin barrier. Central to the formulation are bioengineered exosomes, extracellular vesicles that promote cellular communication and tissue repair. The system integrates advanced actives such as retinoic acid esters, alpha hydroxy acids (AHAs), niacinamide, and peptides, providing synergistic exfoliation, brightening, hydration, and antioxidant defense. By leveraging both nanocarrier delivery systems and bioactive botanicals, the therapy facilitates transdermal absorption, optimizes therapeutic efficacy, and minimizes irritation—making it suitable for post-procedure and sensitive skin types. The inclusion of a broad-spectrum photoprotective gel ensures sustained protection against UV-mediated oxidative damage, enhancing long-term skin health and tone uniformity.",
+                //description: "SelfySkin Advanced Exosomes Facial Therapy is a 6-step professional skincare system designed to deeply rejuvenate your skin and bring back its natural glow. Powered by next-gen Korean and Swiss Exosome technology, this facial therapy supports skin renewal, hydration, and repair at every step. It gently removes impurities, fades tan and dark spots, and visibly brightens dull skin. With powerful actives like Niacinamide to even out skin tone, D-Panthenol that Hydrates deeply, calms irritation, and supports healing and Lactic Acid that gently exfoliates, smooths texture, and brightens dull skin. This treatment also calms sensitivity and strengthens the skin barrier, making it ideal for post-procedure care or regular skin maintenance.",
+                link:"",
+                category: "Skin Care"
+            },
+            {
+                url: "https://search-product-psi.vercel.app/images/Fynalie.jpeg",
+                name: "FYNALIE Cleansing Lotion",
+                metatitle: "Alpha Glucan Oligosaccharide| Lactic Acidm| Sodium Cocoyl | Apple Amino Acids | Acacia Senegal Gum & Xanthan Gum|Phenoxyethanol & Ethylhexylglycerin",
+                description: "FYNALIE Cleansing Lotion utilizes AmTenBioDis™ Prebiotic Technology, a scientifically developed complex of alpha-glucan oligosaccharides and lactic acid that promotes the growth of beneficial microorganisms while inhibiting harmful ones. With a controlled pH of 3.5, it mimics the vaginal ecosystem, thereby reducing the risk of pH disruption.The formula is free from sulfates, parabens, perfumes, and essential oils, relying instead on biocompatible ingredients like Sodium Cocoyl Apple Amino Acids and Polyacrylate crosspolymers for gentle cleansing. Enhanced with NeuroSmart Pad compatibility, the lotion supports tactile comfort while ensuring hygienic, mess-free application. It offers an evidence-based approach to intimate care, focusing on pH stability, microbiota balance, and barrier preservation.", 
+                link: "",
+                category: "Skin Care"
+            }
+        ];
+    
+
+        const allProducts = [
+            ...lipCareProducts,
+            ...NutritionalSupplementProducts,
+            ...HaircareProducts,
+            ...SkincareProducts
+        ];
+
+        const searchButton = document.getElementById('search-button');
+        const searchBar = document.getElementById('search-bar');
+        const searchResults = document.getElementById('search-results');
+        const autocompleteResults = document.getElementById('autocomplete-results');
+        const resultsContainer = document.querySelector('.results');
+        let searchHistory = JSON.parse(localStorage.getItem('searchHistory')) || [];
+
+        function saveSearchQuery(query) {
+            // Remove duplicates and keep only the latest 5 queries
+            searchHistory = searchHistory.filter(item => item !== query);
+            searchHistory.unshift(query);
+            searchHistory = searchHistory.slice(0, 5);
+            localStorage.setItem('searchHistory', JSON.stringify(searchHistory));
+        }
+
+        function normalizeString(str) {
+            // Convert to lowercase, replace multiple spaces with a single space, and trim
+            return str.toLowerCase().replace(/\s+/g, ' ').trim();
+        }
+
+        function showAutocompleteSuggestions(query) {
+            const trimmedQuery = normalizeString(query);
+            if (!trimmedQuery) {
+                resultsContainer.classList.add('hidden');
+                autocompleteResults.innerHTML = '';
+                return;
+            }
+
+            // Filter products based on the query (only matching the name for autocomplete)
+            const matchingProducts = allProducts
+                .filter(product => normalizeString(product.name).includes(trimmedQuery))
+                .slice(0, 5); // Limit to 5 suggestions
+
+            if (matchingProducts.length === 0) {
+                resultsContainer.classList.add('hidden');
+                autocompleteResults.innerHTML = '';
+                return;
+            }
+
+            // Display the suggestions
+            autocompleteResults.innerHTML = matchingProducts.map(product => `
+                <li class="mb-2 px-2 py-1 text-gray-700 cursor-pointer" data-name="${product.name}">
+                    ${product.name}
+                </li>
+            `).join('');
+
+            resultsContainer.classList.remove('hidden');
+
+            // Add click event listeners to each suggestion
+            document.querySelectorAll('#autocomplete-results li').forEach(item => {
+                item.addEventListener('click', () => {
+                    searchBar.value = item.dataset.name;
+                    resultsContainer.classList.add('hidden');
+                    performSearch(item.dataset.name);
+                });
+            });
+        }
+
+        function performSearch(query) {
+            const trimmedQuery = normalizeString(query);
+            if (!trimmedQuery) {
+                searchResults.innerHTML = `
+                    <div class="col-span-1 sm:col-span-2 md:col-span-3 flex justify-center items-center">
+                        <p class="text-gray-700 text-lg">Please enter a search term.</p>
+                    </div>
+                `;
+                resultsContainer.classList.add('hidden');
+                return;
+            }
+
+            // Save the search query to history
+            saveSearchQuery(trimmedQuery);
+
+            // Filter products based on the search query
+            const filteredProducts = allProducts.filter(product => {
+                const name = normalizeString(product.name);
+                const description = normalizeString(product.description);
+                const category = normalizeString(product.category);
+
+                // Check if the query matches the name, description, or category
+                return (
+                    name.includes(trimmedQuery) ||
+                    description.includes(trimmedQuery) ||
+                    category.includes(trimmedQuery)
+                );
+            });
+
+            displayResults(filteredProducts);
+            resultsContainer.classList.add('hidden');
+        }
+
+        function setupToggleDescription() {
+            const toggles = document.querySelectorAll('.toggle-desc');
+
+            toggles.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const productCard = btn.closest('.product-card');
+                    const description = productCard.querySelector('.description');
+
+                    if (description.classList.contains('hidden')) {
+                        description.classList.remove('hidden');
+                        btn.textContent = "Show Less";
+                    } else {
+                        description.classList.add('hidden');
+                        btn.textContent = "Load More";
+                    }
+                });
+            });
+        }
+
+        function displayResults(results) {
+            if (results.length === 0) {
+                searchResults.innerHTML = `
+                    <div class="col-span-1 sm:col-span-2 md:col-span-3 flex justify-center items-center">
+                        <p class="text-center text-gray-700">No products found.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            searchResults.innerHTML = results.map(product => {
+                const message = encodeURIComponent(
+                    `Hi, I want a free sample of:\n` +
+                    `Image: ${product.url}\n` +
+                    `Name: ${product.name}\n` +
+                    `Description: ${product.metatitle}`
+                );
+
+                const whatsappURL = `https://wa.me/+919321404411?text=${message}`;
+
+                return `
+                    <div class="product-card bg-white p-4 rounded-lg shadow-md mb-4 flex flex-col min-h-[450px]">
+                        <img src="${product.url}" alt="${product.name}" class="w-full h-96 object-cover rounded-md mb-4">
+                        <h3 class="text-lg font-bold text-indigo-900 mb-2 capitalize">${product.name}</h3>
+                        <p class="text-sm text-black font-bold text-left mb-2 h-1/3 capitalize">${product.metatitle}</p>
+                        <p class="hidden description text-gray-600  transition-all duration-300 mb-2 tracking-normal capitalize">${product.description}</p>
+                        <button class="toggle-desc text-indigo-600 mt-1 !text-bold" data-name="${product.name}" data-description="${product.description}" data-image="${product.url}" data-whatsapp="${whatsappURL}">Load More</button>
+                        <div class="flex items-center justify-between gap-4 mt-3">
+                            <p class="text-sm text-gray-500">Contact Us for More Details</p>
+                            <div class="flex gap-2">
+                                <button onclick="window.open('${whatsappURL}', '_blank')" class="">
+                                    <svg xmlns="http://www.w3.org/2000/svg" x="0px" y="0px" width="50" height="50" viewBox="0 0 48 48">
+                                        <path fill="#fff" d="M4.868,43.303l2.694-9.835C5.9,30.59,5.026,27.324,5.027,23.979C5.032,13.514,13.548,5,24.014,5c5.079,0.002,9.845,1.979,13.43,5.566c3.584,3.588,5.558,8.356,5.556,13.428c-0.004,10.465-8.522,18.98-18.986,18.98c-0.001,0,0,0,0,0h-0.008c-3.177-0.001-6.3-0.798-9.073-2.311L4.868,43.303z"></path>
+                                        <path fill="#fff" d="M4.868,43.803c-0.132,0-0.26-0.052-0.355-0.148c-0.125-0.127-0.174-0.312-0.127-0.483l2.639-9.636c-1.636-2.906-2.499-6.206-2.497-9.556C4.532,13.238,13.273,4.5,24.014,4.5c5.21,0.002,10.105,2.031,13.784,5.713c3.679,3.683,5.704,8.577,5.702,13.781c-0.004,10.741-8.746,19.48-19.486,19.48c-3.189-0.001-6.344-0.788-9.144-2.277l-9.875,2.589C4.953,43.798,4.911,43.803,4.868,43.803z"></path>
+                                        <path fill="#cfd8dc" d="M24.014,5c5.079,0.002,9.845,1.979,13.43,5.566c3.584,3.588,5.558,8.356,5.556,13.428c-0.004,10.465-8.522,18.98-18.986,18.98h-0.008c-3.177-0.001-6.3-0.798-9.073-2.311L4.868,43.303l2.694-9.835C5.9,30.59,5.026,27.324,5.027,23.979C5.032,13.514,13.548,5,24.014,5 M24.014,42.974C24.014,42.974,24.014,42.974,24.014,42.974C24.014,42.974,24.014,42.974,24.014,42.974 M24.014,42.974C24.014,42.974,24.014,42.974,24.014,42.974C24.014,42.974,24.014,42.974,24.014,42.974 M24.014,4C24.014,4,24.014,4,24.014,4C12.998,4,4.032,12.962,4.027,23.979c-0.001,3.367,0.849,6.685,2.461,9.622l-2.585,9.439c-0.094,0.345,0.002,0.713,0.254,0.967c0.19,0.192,0.447,0.297,0.711,0.297c0.085,0,0.17-0.011,0.254-0.033l9.687-2.54c2.828,1.468,5.998,2.243,9.197,2.244c11.024,0,19.99-8.963,19.995-19.98c0.002-5.339-2.075-10.359-5.848-14.135C34.378,6.083,29.357,4.002,24.014,4L24.014,4z"></path>
+                                        <path fill="#40c351" d="M35.176,12.832c-2.98-2.982-6.941-4.625-11.157-4.626c-8.704,0-15.783,7.076-15.787,15.774c-0.001,2.981,0.833,5.883,2.413,8.396l0.376,0.597l-1.595,5.821l5.973-1.566l0.577,0.342c2.422,1.438,5.2,2.198,8.032,2.199h0.006c8.698,0,15.777-7.077,15.78-15.776C39.795,19.778,38.156,15.814,35.176,12.832z"></path>
+                                        <path fill="#fff" fill-rule="evenodd" d="M19.268,16.045c-0.355-0.79-0.729-0.806-1.068-0.82c-0.277-0.012-0.593-0.011-0.909-0.011c-0.316,0-0.83,0.119-1.265,0.594c-0.435,0.475-1.661,1.622-1.661,3.956c0,2.334,1.7,4.59,1.937,4.906c0.237,0.316,3.282,5.259,8.104,7.161c4.007,1.58,4.823,1.266,5.693,1.187c0.87-0.079,2.807-1.147,3.202-2.255c0.395-1.108,0.395-2.057,0.277-2.255c-0.119-0.198-0.435-0.316-0.909-0.554s-2.807-1.385-3.242-1.543c-0.435-0.158-0.751-0.237-1.068,0.238c-0.316,0.474-1.225,1.543-1.502,1.859c-0.277,0.317-0.554,0.357-1.028,0.119c-0.474-0.238-2.002-0.738-3.815-2.354c-1.41-1.257-2.362-2.81-2.639-3.285c-0.277-0.474-0.03-0.731,0.208-0.968c0.213-0.213,0.474-0.554,0.712-0.831c0.237-0.277,0.316-0.475,0.474-0.791c0.158-0.317,0.079-0.594-0.04-0.831C20.612,19.329,19.69,16.983,19.268,16.045z" clip-rule="evenodd"></path>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            const observer = new IntersectionObserver((entries, observer) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('fadeInUp');
+                        entry.target.classList.remove('opacity-0');
+                        observer.unobserve(entry.target);
+                    }
+                });
+            }, {
+                threshold: 0.1,
+                rootMargin: '0px 0px -50px 0px'
+            });
+
+            document.querySelectorAll('.product-card').forEach(card => {
+                observer.observe(card);
+            })
+
+            // Re-attach toggle event listeners after rendering results
+            document.querySelectorAll('.product-card').forEach(setupCarousel);
+            setupToggleDescription();
+        }
+
+        setupToggleDescription();
+
+        // Event listener for search button click
+        searchButton.addEventListener('click', () => {
+            const query = searchBar.value;
+            performSearch(query);
+        });
+
+        // Allow pressing Enter to trigger search
+        searchBar.addEventListener('keypress', (event) => {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                searchButton.click();
+            }
+        });
+
+        // Autocomplete functionality on input
+        searchBar.addEventListener('input', () => {
+            const query = searchBar.value;
+            showAutocompleteSuggestions(query);
+        });
+
+        // Hide dropdown when clicking outside
+        document.addEventListener('click', (event) => {
+            if (!searchBar.contains(event.target) && !resultsContainer.contains(event.target)) {
+                resultsContainer.classList.add('hidden');
+            }
+        });
+
+        document.addEventListener('DOMContentLoaded', function () {
+            const modal = document.getElementById('productModal');
+            const closeModal = document.getElementById('closeModal');
+
+            const modalImage = document.getElementById('modalImage');
+            const modalTitle = document.getElementById('modalTitle');
+            const modalmetaTitle = document.getElementById('modalmetaTitle');
+            const modalDescription = document.getElementById('modalDescription');
+            const modalPrice = document.getElementById('modalPrice');
+            const modalWhatsapp = document.getElementById('modalWhatsapp');
+
+            const userData = JSON.parse(localStorage.getItem('userData')) || {};
+            const fullName = userData.fullName || 'Customer';
+
+            // Delegate clicks to "Load More" buttons
+            document.body.addEventListener('click', function (e) {
+            if (e.target.classList.contains('toggle-desc')) {
+                const btn = e.target;
+
+                modalImage.src = btn.dataset.image;
+                modalTitle.textContent = btn.dataset.name;
+                modalmetaTitle.textContent = btn.dataset.metatitle;
+                modalDescription.textContent = btn.dataset.description;
+                modalPrice.textContent = btn.dataset.price;
+                modalWhatsapp.onclick = () => window.open(btn.dataset.whatsapp, '_blank');
+
+                modal.classList.remove('hidden');
+            }
+
+            if (e.target.id === 'closeModal') {
+                modal.classList.add('hidden');
+            }
+            });
+        });
+
+        // Show dropdown when search bar is focused
+        searchBar.addEventListener('focus', () => {
+            const query = searchBar.value;
+            if (query) {
+                showAutocompleteSuggestions(query);
+            }
+        });
+    </script>
+</body>
+</html>
+
